@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { 
   X, ShoppingCart, UserCheck, ShieldCheck, AlertTriangle, 
-  DollarSign, FileText, Check, AlertCircle, Building2
+  DollarSign, FileText, Check, AlertCircle, Building2, Plus, Trash2
 } from 'lucide-react';
 import { 
   Vehicle, Sale, Financier, Salesperson, ContractTemplate, 
-  UserRole, StoreProfile, PaymentMethod 
+  UserRole, StoreProfile, PaymentMethod, TradeInVehicle 
 } from '../../types';
 import { 
   formatCurrency, computeAcquisitionCost, 
@@ -78,11 +78,36 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
   const [comissaoValor, setComissaoValor] = useState<number>(1500);
   const [observacoes, setObservacoes] = useState('');
 
-  // Carro na Troca / Trade-in & Taxas
-  const [veiculoTrocaDescricao, setVeiculoTrocaDescricao] = useState('');
-  const [veiculoTrocaValor, setVeiculoTrocaValor] = useState<number>(0);
+  // Veículo(s) na Troca / Trade-in & Taxas
+  const [veiculosTroca, setVeiculosTroca] = useState<TradeInVehicle[]>([
+    { id: 'troca_1', descricao: '', valor: 0 }
+  ]);
   const [taxaCartaoPercentual, setTaxaCartaoPercentual] = useState<number>(3.99);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Soma exata em centavos de todos os veículos recebidos na troca
+  const totalTrocaCents = veiculosTroca.reduce((acc, item) => acc + toCents(item.valor || 0), 0);
+  const veiculoTrocaValor = fromCents(totalTrocaCents);
+
+  const handleAddTradeInVehicle = () => {
+    setVeiculosTroca(prev => [
+      ...prev,
+      { id: `troca_${Date.now()}_${prev.length + 1}`, descricao: '', valor: 0 }
+    ]);
+  };
+
+  const handleRemoveTradeInVehicle = (id: string) => {
+    setVeiculosTroca(prev => {
+      if (prev.length <= 1) return prev;
+      return prev.filter(item => item.id !== id);
+    });
+  };
+
+  const handleUpdateTradeInVehicle = (id: string, field: 'descricao' | 'valor', value: string | number) => {
+    setVeiculosTroca(prev =>
+      prev.map(item => (item.id === id ? { ...item, [field]: value } : item))
+    );
+  };
 
   // Reinicializa estado contábil sempre que um novo veículo é aberto no modal
   useEffect(() => {
@@ -102,8 +127,7 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
     setValorEntrada(0);
     setValorFinanciado(0);
     setNumeroParcelas(0);
-    setVeiculoTrocaDescricao('');
-    setVeiculoTrocaValor(0);
+    setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: 0 }]);
     setTaxaCartaoPercentual(3.99);
     setIsRepasse(repasseFlag);
     setComissaoValor(1500);
@@ -141,29 +165,29 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
     const vendaCents = toCents(valorVenda);
     if (nextMethod === 'cartao_credito') {
       setValorEntrada(0);
-      setVeiculoTrocaValor(0);
+      setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: 0 }]);
       setValorFinanciado(fromCents(vendaCents));
       setNumeroParcelas(12);
     } else if (nextMethod === 'troca') {
       const suggestedTroca = roundCurrency(Math.round(fromCents(vendaCents) * 0.4));
-      setVeiculoTrocaValor(suggestedTroca);
+      setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: suggestedTroca }]);
       setValorEntrada(0);
       setValorFinanciado(fromCents(Math.max(0, vendaCents - toCents(suggestedTroca))));
       setNumeroParcelas(0);
     } else if (nextMethod === 'financiamento') {
-      setVeiculoTrocaValor(0);
+      setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: 0 }]);
       setValorEntrada(0);
       setValorFinanciado(0);
       setNumeroParcelas(0);
     } else if (nextMethod === 'misto') {
-      setVeiculoTrocaValor(0);
+      setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: 0 }]);
       const suggestedDown = roundCurrency(Math.round(fromCents(vendaCents) * 0.3));
       setValorEntrada(suggestedDown);
       setValorFinanciado(fromCents(Math.max(0, vendaCents - toCents(suggestedDown))));
       setNumeroParcelas(0);
     } else {
       setValorEntrada(0);
-      setVeiculoTrocaValor(0);
+      setVeiculosTroca([{ id: 'troca_1', descricao: '', valor: 0 }]);
       setValorFinanciado(0);
       setNumeroParcelas(0);
     }
@@ -250,12 +274,23 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
     }
 
     if (formaPagamento === 'troca') {
-      if (!veiculoTrocaDescricao.trim() || veiculoTrocaDescricao.trim().length < 4) {
-        alert('Informe a descrição do veículo recebido na troca (Ex: Fiat Uno 2017 Branco - Placa QFA1234).');
+      if (veiculosTroca.length === 0) {
+        alert('Adicione pelo menos um veículo recebido na troca.');
         return;
       }
+      for (let i = 0; i < veiculosTroca.length; i++) {
+        const item = veiculosTroca[i];
+        if (!item.descricao.trim() || item.descricao.trim().length < 4) {
+          alert(`Informe a descrição do veículo #${i + 1} recebido na troca (Ex: Fiat Uno 2017 Branco - Placa QFA1234).`);
+          return;
+        }
+        if (toCents(item.valor) <= 0) {
+          alert(`Informe um valor de avaliação válido maior que zero para o veículo #${i + 1} na troca.`);
+          return;
+        }
+      }
       if (toCents(veiculoTrocaValor) <= 0) {
-        alert('Informe um valor de avaliação válido para o veículo recebido na troca.');
+        alert('Informe um valor de avaliação válido para os veículos recebidos na troca.');
         return;
       }
     }
@@ -349,8 +384,21 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
         (usesFinancier || formaPagamento === 'cartao_credito' || formaPagamento === 'troca') && Number(numeroParcelas) > 0
           ? Number(numeroParcelas)
           : undefined,
-      veiculoTrocaDescricao: formaPagamento === 'troca' ? sanitizeInputText(veiculoTrocaDescricao) : undefined,
+      veiculoTrocaDescricao: formaPagamento === 'troca'
+        ? (veiculosTroca.length === 1
+            ? sanitizeInputText(veiculosTroca[0].descricao)
+            : veiculosTroca
+                .map(item => `${sanitizeInputText(item.descricao)} (${formatCurrency(roundCurrency(item.valor))})`)
+                .join(' + '))
+        : undefined,
       veiculoTrocaValor: formaPagamento === 'troca' ? roundCurrency(veiculoTrocaValor) : undefined,
+      veiculosTroca: formaPagamento === 'troca'
+        ? veiculosTroca.map(item => ({
+            id: item.id,
+            descricao: sanitizeInputText(item.descricao),
+            valor: roundCurrency(item.valor)
+          }))
+        : undefined,
       taxaCartaoPercentual: formaPagamento === 'cartao_credito' ? Number(taxaCartaoPercentual) : undefined,
       taxaCartaoValor,
       statusVenda: 'concluida',
@@ -746,45 +794,89 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
               </div>
             )}
 
-            {/* If Troca com Torna */}
+            {/* If Troca com Torna (1 ou mais veículos na troca) */}
             {formaPagamento === 'troca' && (
               <div className="bg-neutral-900 p-3.5 rounded-xl border border-neutral-800 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <label className="text-xs text-neutral-400 block mb-1">
-                      Veículo Recebido na Troca (Descrição / Modelo / Placa) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ex: Fiat Uno 1.0 Fire 2017 - Placa QFA1234"
-                      value={veiculoTrocaDescricao}
-                      onChange={(e) => setVeiculoTrocaDescricao(e.target.value)}
-                      className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
-                    />
+                    <span className="text-xs font-bold text-amber-400 uppercase tracking-wider block">
+                      Veículo(s) Recebido(s) na Troca ({veiculosTroca.length})
+                    </span>
+                    <span className="text-[11px] text-neutral-400">
+                      Adicione quantos veículos (carros ou motos) entrarem na negociação.
+                    </span>
                   </div>
-
-                  <div>
-                    <label className="text-xs text-neutral-400 block mb-1">
-                      Valor de Avaliação do Carro na Troca (R$) *
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={0.01}
-                      max={50000000}
-                      step="0.01"
-                      value={veiculoTrocaValor || ''}
-                      onChange={(e) => {
-                        const val = roundCurrency(clampNumber(e.target.value, 0, 50_000_000, 0));
-                        setVeiculoTrocaValor(val);
-                        const rest = Math.max(0, toCents(valorVenda) - toCents(val) - toCents(valorEntrada));
-                        setValorFinanciado(fromCents(rest));
-                      }}
-                      className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-sm font-bold text-amber-400 focus:border-amber-500 focus:outline-none tabular-nums"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddTradeInVehicle}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Adicionar Veículo na Troca
+                  </button>
                 </div>
+
+                <div className="space-y-2.5">
+                  {veiculosTroca.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-lg bg-neutral-950/70 border border-neutral-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                    >
+                      <div className={veiculosTroca.length > 1 ? 'sm:col-span-7' : 'sm:col-span-8'}>
+                        <label className="text-xs text-neutral-400 block mb-1">
+                          Veículo #{idx + 1} (Descrição / Modelo / Placa) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: Fiat Uno 1.0 Fire 2017 - Placa QFA1234"
+                          value={item.descricao}
+                          onChange={(e) => handleUpdateTradeInVehicle(item.id, 'descricao', e.target.value)}
+                          className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label className="text-xs text-neutral-400 block mb-1">
+                          Valor de Avaliação #{idx + 1} (R$) *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0.01}
+                          max={50000000}
+                          step="0.01"
+                          value={item.valor || ''}
+                          onChange={(e) => {
+                            const val = roundCurrency(clampNumber(e.target.value, 0, 50_000_000, 0));
+                            handleUpdateTradeInVehicle(item.id, 'valor', val);
+                          }}
+                          className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-sm font-bold text-amber-400 focus:border-amber-500 focus:outline-none tabular-nums"
+                        />
+                      </div>
+
+                      {veiculosTroca.length > 1 && (
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTradeInVehicle(item.id)}
+                            className="p-2 rounded-lg bg-red-950/40 hover:bg-red-900/50 border border-red-800/50 text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                            title={`Remover veículo #${idx + 1} da troca`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {veiculosTroca.length > 1 && (
+                  <div className="flex items-center justify-between text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-300">
+                    <span>Total somado dos {veiculosTroca.length} veículos na troca:</span>
+                    <strong className="font-mono text-sm">{formatCurrency(veiculoTrocaValor)}</strong>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-neutral-800">
                   <div>
@@ -841,7 +933,7 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
 
                 <div className="text-[11px] text-neutral-400 bg-neutral-950 p-2 rounded-lg border border-neutral-800 flex flex-wrap justify-between items-center gap-2">
                   <span>
-                    Carro Troca: <strong className="text-amber-400">{formatCurrency(veiculoTrocaValor)}</strong> + Entrada: <strong className="text-white">{formatCurrency(valorEntrada)}</strong> + Financiado: <strong className="text-blue-400">{formatCurrency(valorFinanciado)}</strong>
+                    {veiculosTroca.length > 1 ? `Troca (${veiculosTroca.length} veículos)` : 'Veículo na Troca'}: <strong className="text-amber-400">{formatCurrency(veiculoTrocaValor)}</strong> + Entrada: <strong className="text-white">{formatCurrency(valorEntrada)}</strong> + Financiado: <strong className="text-blue-400">{formatCurrency(valorFinanciado)}</strong>
                   </span>
                   <span>Total Coberto: <strong>{formatCurrency(roundCurrency(veiculoTrocaValor + valorEntrada + valorFinanciado))}</strong></span>
                 </div>
@@ -873,7 +965,7 @@ export const VehicleSaleModal: React.FC<VehicleSaleModalProps> = ({
                   </>
                 ) : formaPagamento === 'troca' ? (
                   <>
-                    Carro Troca ({formatCurrency(veiculoTrocaValor)}) + Entrada ({formatCurrency(valorEntrada)}) + Saldo ({formatCurrency(valorFinanciado)}) ={' '}
+                    {veiculosTroca.length > 1 ? `Troca (${veiculosTroca.length} veíc.)` : 'Veículo Troca'} ({formatCurrency(veiculoTrocaValor)}) + Entrada ({formatCurrency(valorEntrada)}) + Saldo ({formatCurrency(valorFinanciado)}) ={' '}
                     <strong>{formatCurrency(fromCents(effectiveAllocatedCents))}</strong>
                     {equilibriumDiffCents !== 0 && ` (Diferença: ${formatCurrency(fromCents(Math.abs(equilibriumDiffCents)))})`}
                   </>

@@ -346,8 +346,14 @@ export function renderTemplate(templateContent: string, context: MergeContext): 
         detalhesFinanc = `Composição: Pagamento integral no Cartão de Crédito no valor de ${formatCurrency(sale.valorVenda || 0)} em ${sale.numeroParcelas || 1}x.`;
       }
     } else if (sale.formaPagamento === 'troca') {
-      formaPagtoTexto = `Troca com Torna (Veículo Usado Dado em Troca + Quitação de Saldo)`;
-      detalhesFinanc = `Composição: Veículo Usado na Troca (${sale.veiculoTrocaDescricao || 'Descrição a fixar'}) avaliado em ${formatCurrency(sale.veiculoTrocaValor || 0)}${toCents(sale.valorEntrada || 0) > 0 ? ` + Entrada Complementar de ${formatCurrency(sale.valorEntrada || 0)}` : ''}${toCents(sale.valorFinanciado || 0) > 0 ? ` + Saldo Financiado de ${formatCurrency(sale.valorFinanciado || 0)} em ${sale.numeroParcelas || 1}x por ${sale.financiadoraNome || 'Instituição Bancária'}` : ''}.`;
+      const hasMultipleTradeIns = Array.isArray(sale.veiculosTroca) && sale.veiculosTroca.length > 1;
+      formaPagtoTexto = hasMultipleTradeIns
+        ? `Troca com Torna (${sale.veiculosTroca!.length} Veículos Usados Dados em Troca + Quitação de Saldo)`
+        : `Troca com Torna (Veículo Usado Dado em Troca + Quitação de Saldo)`;
+      const tradeInSummary = hasMultipleTradeIns
+        ? `${sale.veiculosTroca!.length} Veículos Usados na Troca (${sale.veiculoTrocaDescricao || 'Descrição a fixar'}) totalizando ${formatCurrency(sale.veiculoTrocaValor || 0)}`
+        : `Veículo Usado na Troca (${sale.veiculoTrocaDescricao || 'Descrição a fixar'}) avaliado em ${formatCurrency(sale.veiculoTrocaValor || 0)}`;
+      detalhesFinanc = `Composição: ${tradeInSummary}${toCents(sale.valorEntrada || 0) > 0 ? ` + Entrada Complementar de ${formatCurrency(sale.valorEntrada || 0)}` : ''}${toCents(sale.valorFinanciado || 0) > 0 ? ` + Saldo Financiado de ${formatCurrency(sale.valorFinanciado || 0)} em ${sale.numeroParcelas || 1}x por ${sale.financiadoraNome || 'Instituição Bancária'}` : ''}.`;
     } else {
       formaPagtoTexto = 'À vista via Pix / Transferência Bancária';
       detalhesFinanc = '';

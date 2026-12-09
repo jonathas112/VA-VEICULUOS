@@ -383,7 +383,9 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       )}
                       {sale.formaPagamento === 'troca' && (
                         <div className="text-[11px] text-amber-400 mt-0.5 font-mono">
-                          Carro na Troca: {sale.veiculoTrocaDescricao} ({formatCurrency(sale.veiculoTrocaValor || 0)})
+                          {sale.veiculosTroca && sale.veiculosTroca.length > 1
+                            ? `Troca (${sale.veiculosTroca.length} veículos): ${sale.veiculoTrocaDescricao} — Total: ${formatCurrency(sale.veiculoTrocaValor || 0)}`
+                            : `Veículo na Troca: ${sale.veiculoTrocaDescricao} (${formatCurrency(sale.veiculoTrocaValor || 0)})`}
                           {sale.valorEntrada ? ` + Entrada: ${formatCurrency(sale.valorEntrada)}` : ''}
                           {sale.valorFinanciado ? ` + Saldo: ${formatCurrency(sale.valorFinanciado)}` : ''}
                         </div>

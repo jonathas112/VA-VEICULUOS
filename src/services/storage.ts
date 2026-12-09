@@ -1628,6 +1628,13 @@ export const storageService = {
       numeroParcelas: finValidation.normalizedParcelas,
       veiculoTrocaDescricao: sale.veiculoTrocaDescricao ? sanitizeInputText(sale.veiculoTrocaDescricao) : undefined,
       veiculoTrocaValor: finValidation.normalizedTroca,
+      veiculosTroca: Array.isArray(sale.veiculosTroca) && sale.veiculosTroca.length > 0
+        ? sale.veiculosTroca.map((item, idx) => ({
+            id: item.id || `troca_${idx + 1}`,
+            descricao: sanitizeInputText(item.descricao),
+            valor: roundCurrency(Math.max(0, Number(item.valor) || 0))
+          }))
+        : undefined,
       taxaCartaoPercentual: sale.taxaCartaoPercentual ? Number(sale.taxaCartaoPercentual) : undefined,
       taxaCartaoValor: finValidation.normalizedTaxaCartaoValor,
       statusVenda: 'concluida',

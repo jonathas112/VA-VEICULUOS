@@ -100,6 +100,12 @@ export interface Vehicle {
 
 export type PaymentMethod = 'a_vista_pix' | 'financiamento' | 'cartao_credito' | 'misto' | 'troca';
 
+export interface TradeInVehicle {
+  id: string;
+  descricao: string;
+  valor: number;
+}
+
 export interface Sale {
   id: string;
   veiculoId: string;
@@ -130,9 +136,10 @@ export interface Sale {
   valorFinanciado?: number;
   numeroParcelas?: number;
 
-  // Carro na Troca / Trade-in (se houver)
+  // Veículo(s) na Troca / Trade-in (se houver)
   veiculoTrocaDescricao?: string;
   veiculoTrocaValor?: number;
+  veiculosTroca?: TradeInVehicle[];
 
   // Taxa de Intermediação de Cartão (MDR)
   taxaCartaoPercentual?: number;
